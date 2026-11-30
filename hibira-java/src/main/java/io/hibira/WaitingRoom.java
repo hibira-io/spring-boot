@@ -3,14 +3,19 @@ package io.hibira;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.net.URI;
 import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.StringJoiner;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Waiting rooms: checks the signed pass a visitor brings back from the Hibira
@@ -22,6 +27,9 @@ import java.util.StringJoiner;
  * (non-GET requests are refused). When it's their turn the page sends the
  * visitor back with {@code ?hibira_pass=...}, which is checked, stored in an
  * HttpOnly cookie ({@code hibira_wr_<room>}) and removed from the URL.
+ *
+ * <p>Fail-open (off by default): {@link #failOpen} lets a visitor without a pass
+ * through when the waiting page can't be reached (timeout, network error or 5xx).
  */
 public final class WaitingRoom {
 
@@ -33,6 +41,16 @@ public final class WaitingRoom {
 
     /** The default hosted waiting page origin. */
     public static final String DEFAULT_HOST = "https://ws.hibira.io";
+
+    /** The request attribute set to {@code true} when a visitor was let in by fail-open. */
+    public static final String FAIL_OPEN_ATTRIBUTE = "hibira.fail_open";
+
+    /** The default time {@link #reachable} waits for the waiting page. */
+    public static final Duration DEFAULT_FAIL_OPEN_TIMEOUT = Duration.ofMillis(1500);
+
+    private static final long PROBE_CACHE_MILLIS = 15_000;
+    private static final ConcurrentHashMap<String, long[]> PROBES = new ConcurrentHashMap<>();
+    private static volatile Probe probe;
 
     private static final byte[] PURPOSE = "hibira-waitroom-pass.".getBytes(StandardCharsets.UTF_8);
 
@@ -50,6 +68,67 @@ public final class WaitingRoom {
         public boolean allowed() {
             return action == Action.ALLOW;
         }
+
+        /** Let through without a pass because the waiting page couldn't be reached. */
+        public boolean failOpen() {
+            return action == Action.ALLOW && pass == null;
+        }
+    }
+
+    /** Returns the HTTP status of a GET to a URL, or throws on a network error or timeout. */
+    @FunctionalInterface
+    public interface Probe {
+        int status(String url, Duration timeout) throws Exception;
+    }
+
+    /** Replaces the HTTP check used by {@link #reachable} (for tests); null restores the default. */
+    public static void setProbe(Probe p) {
+        probe = p;
+        PROBES.clear();
+    }
+
+    /**
+     * True when the room's status URL answers below 500 within {@code timeout}.
+     * The answer is kept for 15 seconds per room.
+     */
+    public static boolean reachable(String host, String appKey, String room, Duration timeout) {
+        String url = stripSlash(host == null ? DEFAULT_HOST : host) + "/waitroom/" + pathEscape(appKey) + "/" + pathEscape(room);
+        long now = System.currentTimeMillis();
+        long[] cached = PROBES.get(url);
+        if (cached != null && now < cached[1]) {
+            return cached[0] == 1;
+        }
+        boolean up;
+        try {
+            Probe p = probe != null ? probe : WaitingRoom::httpStatus;
+            up = p.status(url, timeout == null ? DEFAULT_FAIL_OPEN_TIMEOUT : timeout) < 500;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            up = false;
+        } catch (Exception e) {
+            up = false;
+        }
+        PROBES.put(url, new long[] {up ? 1 : 0, now + PROBE_CACHE_MILLIS});
+        return up;
+    }
+
+    /**
+     * Applies fail-open to a decision: when it would send a visitor without a
+     * pass to the queue (or refuse them) and the waiting page can't be reached,
+     * returns an ALLOW without a pass instead. This blocks for up to
+     * {@code timeout} on a cache miss.
+     */
+    public static Decision failOpen(Decision d, Options o, Duration timeout) {
+        if (d.allowed() || d.setCookie() != null || reachable(o.host(), o.appKey(), o.room(), timeout)) {
+            return d;
+        }
+        return new Decision(Action.ALLOW, null, null, null);
+    }
+
+    private static int httpStatus(String url, Duration timeout) throws Exception {
+        HttpClient client = HttpClient.newBuilder().connectTimeout(timeout).build();
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(timeout).header("Accept", "application/json").GET().build();
+        return client.send(req, HttpResponse.BodyHandlers.discarding()).statusCode();
     }
 
     /** The kinds of {@link Decision}. */

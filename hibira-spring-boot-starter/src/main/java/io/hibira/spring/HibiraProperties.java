@@ -314,6 +314,31 @@ public class HibiraProperties {
         /** The previous app secret, still accepted during a secret rotation. */
         private String previousSecret;
 
+        /**
+         * Let visitors without a pass through when the waiting page can't be
+         * reached (timeout, network error or 5xx). Off by default.
+         */
+        private boolean failOpen;
+
+        /** How long the fail-open check waits for the waiting page. */
+        private java.time.Duration failOpenTimeout = java.time.Duration.ofMillis(1500);
+
+        public boolean isFailOpen() {
+            return failOpen;
+        }
+
+        public void setFailOpen(boolean failOpen) {
+            this.failOpen = failOpen;
+        }
+
+        public java.time.Duration getFailOpenTimeout() {
+            return failOpenTimeout;
+        }
+
+        public void setFailOpenTimeout(java.time.Duration failOpenTimeout) {
+            this.failOpenTimeout = failOpenTimeout;
+        }
+
         public java.util.Map<String, String> getRooms() {
             return rooms;
         }

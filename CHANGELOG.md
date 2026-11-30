@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Waiting rooms: `hibira.waiting-room.fail-open` (off by default) lets visitors without a pass through when the Hibira waiting page can't be reached (timeout, network error or 5xx, checked with a 1.5 s timeout and cached 15 s), in both the servlet and WebFlux filters. Such requests carry the attribute `hibira.fail_open`. Without Spring: `WaitingRoom.reachable(...)` and `WaitingRoom.failOpen(decision, options, timeout)`.
+
 ## 0.3.1
 
 - Fix: requests whose path holds an encoded character (a Chat API conversation or user ID with a space or `/`, for example) are now signed over the decoded path, as the server checks them. Before, such calls answered 401.

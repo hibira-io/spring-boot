@@ -58,6 +58,11 @@ class WaitingRoomFilterTest {
         String open() {
             return "open";
         }
+
+        @GetMapping("/fo/{id}")
+        String failOpen(jakarta.servlet.http.HttpServletRequest request) {
+            return "fail-open " + request.getAttribute(WaitingRoom.FAIL_OPEN_ATTRIBUTE);
+        }
     }
 
     @RestController
@@ -65,6 +70,11 @@ class WaitingRoomFilterTest {
         @GetMapping("/drop/{id}")
         String drop(ServerWebExchange exchange) {
             return "in #" + ((WaitingRoom.Pass) exchange.getAttribute(WaitingRoom.ATTRIBUTE)).number();
+        }
+
+        @GetMapping("/fo/{id}")
+        String failOpen(ServerWebExchange exchange) {
+            return "fail-open " + exchange.getAttribute(WaitingRoom.FAIL_OPEN_ATTRIBUTE);
         }
 
         @GetMapping("/open")
@@ -150,6 +160,54 @@ class WaitingRoomFilterTest {
     @SpringBootTest(classes = ReactiveApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
             properties = {"spring.main.web-application-type=reactive", PROPS, APP, KEY, SECRET})
     class Reactive extends Cases {
+        @LocalServerPort
+        int port;
+
+        @Override
+        int port() {
+            return port;
+        }
+    }
+
+    static final String FAIL_OPEN = "hibira.waiting-room.fail-open=true";
+    static final String FO_ROOM = "hibira.waiting-room.rooms[/fo]=fo-room";
+
+    abstract static class FailOpenCases extends Cases {
+        @org.junit.jupiter.api.BeforeEach
+        void down() {
+            WaitingRoom.setProbe((url, timeout) -> url.endsWith("/fo-room") ? 503 : 200);
+        }
+
+        @org.junit.jupiter.api.AfterEach
+        void restore() {
+            WaitingRoom.setProbe(null);
+        }
+
+        @Test
+        void letsVisitorsThroughWhenTheWaitingPageIsDown() throws Exception {
+            var res = send("GET", "/fo/1", null);
+            assertThat(res.statusCode()).isEqualTo(200);
+            assertThat(res.body()).isEqualTo("fail-open true");
+        }
+    }
+
+    @Nested
+    @SpringBootTest(classes = App.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+            properties = {"spring.main.web-application-type=servlet", PROPS, FO_ROOM, FAIL_OPEN, APP, KEY, SECRET})
+    class ServletFailOpen extends FailOpenCases {
+        @LocalServerPort
+        int port;
+
+        @Override
+        int port() {
+            return port;
+        }
+    }
+
+    @Nested
+    @SpringBootTest(classes = ReactiveApp.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+            properties = {"spring.main.web-application-type=reactive", PROPS, FO_ROOM, FAIL_OPEN, APP, KEY, SECRET})
+    class ReactiveFailOpen extends FailOpenCases {
         @LocalServerPort
         int port;
 
