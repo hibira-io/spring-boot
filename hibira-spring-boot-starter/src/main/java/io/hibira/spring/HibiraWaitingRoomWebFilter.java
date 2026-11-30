@@ -11,6 +11,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 /**
  * Sends visitors without a waiting room pass to the Hibira queue (WebFlux).
@@ -33,10 +34,23 @@ public class HibiraWaitingRoomWebFilter implements WebFilter {
             return chain.filter(exchange);
         }
         HttpCookie cookie = request.getCookies().getFirst(room.cookieName());
-        WaitingRoom.Decision d = rooms.decide(room, request.getURI().toString(), request.getMethod().name(),
+        WaitingRoom.Decision decided = rooms.decide(room, request.getURI().toString(), request.getMethod().name(),
                 cookie == null ? null : cookie.getValue());
+        if (!rooms.needsFailOpenCheck(decided)) {
+            return respond(exchange, chain, decided);
+        }
+        return Mono.fromCallable(() -> rooms.applyFailOpen(room, decided))
+                .subscribeOn(Schedulers.boundedElastic())
+                .flatMap(d -> respond(exchange, chain, d));
+    }
+
+    private Mono<Void> respond(ServerWebExchange exchange, WebFilterChain chain, WaitingRoom.Decision d) {
         if (d.allowed()) {
-            exchange.getAttributes().put(WaitingRoom.ATTRIBUTE, d.pass());
+            if (d.failOpen()) {
+                exchange.getAttributes().put(WaitingRoom.FAIL_OPEN_ATTRIBUTE, Boolean.TRUE);
+            } else {
+                exchange.getAttributes().put(WaitingRoom.ATTRIBUTE, d.pass());
+            }
             return chain.filter(exchange);
         }
         ServerHttpResponse response = exchange.getResponse();

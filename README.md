@@ -316,6 +316,13 @@ Without Spring, `io.hibira.WaitingRoom.verifyPass(token, secret, "presale")`
 checks a pass and `WaitingRoom.decide(...)` makes the same decision as the
 filters.
 
+Set `hibira.waiting-room.fail-open=true` to let visitors without a pass through
+when the waiting page can't be reached. Before sending a visitor to the queue,
+the room's status URL is checked (`fail-open-timeout`, 1500ms by default,
+cached for 15 s); a timeout, network error or 5xx lets the request through
+with the attribute `hibira.fail_open` set to `true` and no pass. It is off by
+default, so the queue stays strict unless you choose availability over order.
+
 ## Without Spring
 
 `hibira-java` works on its own:
@@ -356,6 +363,7 @@ server's message.
 | `hibira.waiting-room.rooms[<path>]` | | Waiting room protecting a path prefix |
 | `hibira.waiting-room.host`, `.lang` | `https://<hibira.host>`, browser | Hosted waiting page origin and language |
 | `hibira.waiting-room.previous-secret` | | Also accepted during a secret rotation |
+| `hibira.waiting-room.fail-open`, `.fail-open-timeout` | `false`, `1500ms` | Let visitors in when the waiting page can't be reached |
 | `hibira.live-chat.workspace`, `hibira.live-chat.identity-secret` | | Live Chat widget and verified visitors |
 
 Define your own `Hibira` bean to replace the client (for example a mock in
@@ -403,5 +411,5 @@ Webhook 驗證後以 `WebhookEvent` 應用事件發布（用 `@EventListener` �
 Spring MVC 與 WebFlux、Java 17 以上；不使用 Spring 時可單獨使用
 `hibira-java`。前端用 pusher-js 或 Laravel Echo 連線即可。
 等候室（waiting room）：設定 `hibira.waiting-room.rooms[/drop]=presale`，沒有 pass 的訪客會被導到 Hibira
-託管的排隊頁，輪到時帶著簽名 pass 回來並存成 HttpOnly cookie（Spring MVC 與 WebFlux 皆可）。
+託管的排隊頁，輪到時帶著簽名 pass 回來並存成 HttpOnly cookie（Spring MVC 與 WebFlux 皆可）。設定 `hibira.waiting-room.fail-open=true` 後，若 Hibira 排隊頁連不上（逾時、網路錯誤或 5xx），訪客會直接放行，預設關閉。
 Chat API：`putConversation`、`sendMessage`、`listMessages`、`markRead` 等方法。Live Chat：`HibiraLiveChat.scriptTag(...)` 產生聊天視窗標籤，設定 identity secret 後登入使用者以 HMAC 簽名的本人身分聊天。

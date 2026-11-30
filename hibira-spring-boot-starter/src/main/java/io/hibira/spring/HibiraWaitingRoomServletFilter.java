@@ -41,9 +41,13 @@ public class HibiraWaitingRoomServletFilter extends OncePerRequestFilter {
                 }
             }
         }
-        WaitingRoom.Decision d = rooms.decide(room, url, request.getMethod(), cookie);
+        WaitingRoom.Decision d = rooms.applyFailOpen(room, rooms.decide(room, url, request.getMethod(), cookie));
         if (d.allowed()) {
-            request.setAttribute(WaitingRoom.ATTRIBUTE, d.pass());
+            if (d.failOpen()) {
+                request.setAttribute(WaitingRoom.FAIL_OPEN_ATTRIBUTE, Boolean.TRUE);
+            } else {
+                request.setAttribute(WaitingRoom.ATTRIBUTE, d.pass());
+            }
             chain.doFilter(request, response);
             return;
         }
