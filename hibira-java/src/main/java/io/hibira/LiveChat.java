@@ -12,7 +12,7 @@ import java.util.Map;
 public final class LiveChat {
 
     /** The widget script. */
-    public static final String SCRIPT_URL = "https://chat.hibira.io/w/v1.js";
+    public static final String SCRIPT_URL = "https://api.hibira.io/live-chat/w/v1.js";
 
     private LiveChat() {
     }

@@ -125,7 +125,7 @@ public class HibiraProperties {
         return liveChat;
     }
 
-    /** Hibira Live Chat (chat.hibira.io): the widget and verified visitors. */
+    /** Hibira Live Chat (hibira.io/live-chat): the widget and verified visitors. */
     public static class LiveChat {
 
         /** The workspace ID, from Live Chat › Settings › Widget. */
