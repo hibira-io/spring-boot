@@ -44,10 +44,10 @@ class HibiraAutoConfigurationTest {
                 .withPropertyValues("hibira.live-chat.workspace=ws_1", "hibira.live-chat.identity-secret=lcid_s")
                 .run(ctx -> {
                     HibiraLiveChat chat = ctx.getBean(HibiraLiveChat.class);
-                    assertThat(chat.scriptTag()).isEqualTo("<script src=\"https://chat.hibira.io/w/v1.js\" data-workspace=\"ws_1\" async></script>");
+                    assertThat(chat.scriptTag()).isEqualTo("<script src=\"https://api.hibira.io/live-chat/w/v1.js\" data-workspace=\"ws_1\" async></script>");
                     String hash = io.hibira.LiveChat.userHash("lcid_s", "7");
                     assertThat(chat.scriptTag("7", "Aiko \"A\" <B>", "aiko@example.com")).isEqualTo(
-                            "<script src=\"https://chat.hibira.io/w/v1.js\" data-workspace=\"ws_1\" data-user-id=\"7\" data-user-hash=\""
+                            "<script src=\"https://api.hibira.io/live-chat/w/v1.js\" data-workspace=\"ws_1\" data-user-id=\"7\" data-user-hash=\""
                                     + hash + "\" data-user-name=\"Aiko &quot;A&quot; &lt;B&gt;\" data-user-email=\"aiko@example.com\" async></script>");
                     assertThat(chat.identity("7", null, null)).containsEntry("hash", hash);
                     assertThat(chat.identity(null, null, null)).isNull();

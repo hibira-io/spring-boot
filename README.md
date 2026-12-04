@@ -270,7 +270,7 @@ every other call (typing, reactions, edits, search, moderation).
 
 ## Live Chat
 
-Put the [Hibira Live Chat](https://chat.hibira.io) widget on your pages, and
+Put the [Hibira Live Chat](https://hibira.io/live-chat) widget on your pages, and
 let signed-in users chat as themselves. Set `hibira.live-chat.workspace` (Live
 Chat › Settings › Widget) and, for verified visitors, `hibira.live-chat.identity-secret`.
 Then put the tag from the `HibiraLiveChat` bean in your layout:
